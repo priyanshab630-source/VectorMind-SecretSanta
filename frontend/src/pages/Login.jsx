@@ -1,140 +1,87 @@
-
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-
-import Navbar from '../components/common/Navbar.jsx';
-import Footer from '../components/common/Footer.jsx';
 import Button from '../components/common/Button.jsx';
+import { Smile } from '../components/common/Icons.jsx';
 import useAuth from '../hooks/useAuth.js';
 
 export default function Login() {
   const { login, authError } = useAuth();
-
   const navigate = useNavigate();
   const location = useLocation();
-
-  const [form, setForm] = useState({
-    email: '',
-    password: '',
-  });
-
+  const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Return the user to the page they originally wanted to visit.
-  const redirectTo = location.state?.from || '/dashboard';
-
-  function update(field, value) {
-    setForm((current) => ({
-      ...current,
-      [field]: value,
-    }));
-
-    setError('');
-  }
+  const redirectTo = location.state?.from || '/groups';
 
   async function handleSubmit(event) {
     event.preventDefault();
-
-    if (submitting) return;
-
     setSubmitting(true);
     setError('');
-
     try {
-      await login({
-        email: form.email.trim(),
-        password: form.password,
-      });
-
+      await login({ email: form.email.trim(), password: form.password });
       navigate(redirectTo, { replace: true });
     } catch (err) {
-      setError(
-        err?.message || 'Login failed. Please check your credentials.'
-      );
+      setError(err.message);
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="app-shell">
-      <Navbar />
+    <div className="auth-wrap">
+      <Link to="/" className="auth-logo" aria-label="Amazon Santa">
+        <span style={{ fontWeight: 700, fontSize: '1.4rem', color: '#0f1111' }}>amazon</span>
+        <Smile width={74} height={12} />
+      </Link>
 
-      <main className="app-main">
-        <div className="auth-wrap">
-          <div className="card auth-card">
-            <h1>Welcome back</h1>
+      <div className="auth-card">
+        <h1>Sign in</h1>
 
-            <p className="muted">
-              Log in to see your exchanges and your private assignment.
-            </p>
+        {authError && !error ? <div className="alert alert-info">{authError}</div> : null}
+        {error ? <div className="alert alert-error">{error}</div> : null}
 
-            {authError && !error && (
-              <div className="alert alert-info" role="status">
-                {authError}
-              </div>
-            )}
-
-            {error && (
-              <div className="alert alert-error" role="alert">
-                {error}
-              </div>
-            )}
-
-            <form className="form" onSubmit={handleSubmit}>
-              <div className="field">
-                <label htmlFor="email">Email</label>
-
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="you@example.com"
-                  required
-                  value={form.email}
-                  onChange={(event) =>
-                    update('email', event.target.value)
-                  }
-                />
-              </div>
-
-              <div className="field">
-                <label htmlFor="password">Password</label>
-
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  placeholder="Enter your password"
-                  required
-                  value={form.password}
-                  onChange={(event) =>
-                    update('password', event.target.value)
-                  }
-                />
-              </div>
-
-              <Button
-                type="submit"
-                loading={submitting}
-                disabled={submitting}
-                className="btn-block"
-              >
-                Log in
-              </Button>
-            </form>
-
-            <p className="auth-foot">
-              New here? <Link to="/register">Create an account</Link>
-            </p>
+        <form onSubmit={handleSubmit}>
+          <div className="field">
+            <label htmlFor="email">Email or mobile phone number</label>
+            <input
+              id="email"
+              type="email"
+              autoComplete="email"
+              value={form.email}
+              onChange={(event) => setForm({ ...form, email: event.target.value })}
+              required
+            />
           </div>
-        </div>
-      </main>
 
-      <Footer />
+          <div className="field">
+            <label htmlFor="password">Password</label>
+            <input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              value={form.password}
+              onChange={(event) => setForm({ ...form, password: event.target.value })}
+              required
+            />
+          </div>
+
+          <Button type="submit" variant="yellow" block loading={submitting}>
+            Continue
+          </Button>
+        </form>
+
+        <p className="field hint" style={{ marginTop: 12, marginBottom: 0 }}>
+          By continuing you agree to play fair and keep every assignment secret.
+        </p>
+      </div>
+
+      <div className="auth-divider">New to Amazon Santa?</div>
+      <div className="auth-alt">
+        <Link className="btn btn-outline btn-block" to="/register" style={{ display: 'block', textAlign: 'center' }}>
+          Create your account
+        </Link>
+      </div>
     </div>
   );
 }

@@ -1,0 +1,17 @@
+version = 0.1
+
+[default.global.parameters]
+stack_name = "secret-santa"
+region = "ap-south-1"
+
+[default.build.parameters]
+cached = true
+
+[default.deploy.parameters]
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = true
+resolve_s3 = true
+region = "ap-south-1"
+parameter_overrides = "StageName=\"$default\" AllowedOrigin=\"*\" TtsModel=\"bulbul:v3\" TtsSpeaker=\"priya\""
+s3_prefix = "secret-santa"
+image_repositories = []

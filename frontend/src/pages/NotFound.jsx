@@ -1,35 +1,14 @@
 import { Link } from 'react-router-dom';
-
-import Navbar from '../components/common/Navbar.jsx';
-import Footer from '../components/common/Footer.jsx';
-import useAuth from '../hooks/useAuth.js';
+import AmazonLayout from '../components/common/AmazonLayout.jsx';
 
 export default function NotFound() {
-  const { user } = useAuth();
-
   return (
-    <div className="app-shell">
-      <Navbar />
-
-      <main className="app-main">
-        <div className="empty-state">
-          <h1>404 — Page not found</h1>
-
-          <p>
-            The page you're looking for doesn't exist, may have moved,
-            or the link may be incorrect.
-          </p>
-
-          <Link
-            className="btn btn-primary"
-            to={user ? '/dashboard' : '/'}
-          >
-            {user ? 'Go to dashboard' : 'Go home'}
-          </Link>
-        </div>
-      </main>
-
-      <Footer />
-    </div>
+    <AmazonLayout>
+      <div className="empty" style={{ marginTop: 20 }}>
+        <h1 style={{ fontSize: '1.5rem' }}>Page not found</h1>
+        <p>The link may be old, or the group may have been deleted.</p>
+        <Link className="btn btn-yellow" to="/">Back to home</Link>
+      </div>
+    </AmazonLayout>
   );
 }

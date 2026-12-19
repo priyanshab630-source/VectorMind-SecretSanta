@@ -1,141 +1,71 @@
-import api, { unwrapList } from './api.js';
+import api, { unwrapList } from './api';
 
 /**
- * Secret Santa exchange service.
+ * Group (exchange) contract. No endpoint here ever returns the full pair list.
  *
- * All operations are scoped to the authenticated user by the backend.
- * Never send userId from the frontend.
+ * GET    /groups                          -> [{ ...group }]
+ * POST   /groups                          -> { group }
+ * GET    /groups/:id                      -> { group }
+ * PATCH  /groups/:id                      -> { group }
+ * DELETE /groups/:id                      -> 204
+ * POST   /groups/join { inviteCode }      -> { group }
+ * DELETE /groups/:id/members/:memberId    -> 204
+ * POST   /groups/:id/draw                 -> { status }
+ * POST   /groups/:id/reassign             -> { status }
+ * POST   /groups/:id/reveal               -> { status }
  *
- * Exchange:
- * {
- *   id,
- *   name,
- *   description,
- *   budget,
- *   currency,
- *   exchangeDate,
- *   revealDate,
- *   giftingMode: 'ONLINE' | 'IN_PERSON',
- *   status: 'DRAFT' | 'OPEN' | 'DRAWN' | 'IN_PROGRESS' | 'COMPLETED',
- *   inviteCode,
- *   myRole: 'ORGANISER' | 'PARTICIPANT',
- *   hasDrawn,
- *   participantCount,
- *   participants,
- *   restrictions
+ * group: {
+ *   id, name, exchangeDate, placeLabel, placeAddressId, budgetLabel, note,
+ *   inviteCode, status: 'OPEN'|'DRAWN'|'COMPLETED', myRole: 'ADMIN'|'MEMBER',
+ *   minMembers: 3, hasDrawn, preferencesSubmitted,
+ *   members: [{ id, name, role, joinedAt }]
  * }
  */
 
-// GET /exchanges
-// Returns all exchanges accessible to the signed-in user.
-export async function listExchanges() {
-  const { data } = await api.get('/exchanges');
+export async function listGroups() {
+  const { data } = await api.get('/groups');
   return unwrapList(data);
 }
 
-// POST /exchanges
-// Creates an exchange. The organiser becomes its first participant.
-export async function createExchange(payload) {
-  const { data } = await api.post('/exchanges', payload);
-  return data.exchange || data;
+export async function getGroup(groupId) {
+  const { data } = await api.get(`/groups/${groupId}`);
+  return data.group || data;
 }
 
-// GET /exchanges/:id
-export async function getExchange(exchangeId) {
-  const { data } = await api.get(`/exchanges/${exchangeId}`);
-  return data.exchange || data;
+export async function createGroup(payload) {
+  const { data } = await api.post('/groups', payload);
+  return data.group || data;
 }
 
-// PATCH /exchanges/:id
-// Organiser only.
-export async function updateExchange(exchangeId, payload) {
-  const { data } = await api.patch(`/exchanges/${exchangeId}`, payload);
-  return data.exchange || data;
+export async function updateGroup(groupId, payload) {
+  const { data } = await api.patch(`/groups/${groupId}`, payload);
+  return data.group || data;
 }
 
-// POST /exchanges/join
-// Joins an exchange using its invite code.
-export async function joinExchange(inviteCode) {
-  if (!inviteCode?.trim()) {
-    throw new Error('Please enter an invite code.');
-  }
-
-  const { data } = await api.post('/exchanges/join', {
-    inviteCode: inviteCode.trim().toUpperCase(),
-  });
-
-  return data.exchange || data;
+export async function deleteGroup(groupId) {
+  await api.delete(`/groups/${groupId}`);
 }
 
-// GET /exchanges/:id/participants
-export async function getParticipants(exchangeId) {
-  const { data } = await api.get(
-    `/exchanges/${exchangeId}/participants`
-  );
-
-  return unwrapList(data);
+export async function joinGroup(inviteCode) {
+  const { data } = await api.post('/groups/join', { inviteCode: inviteCode.trim().toUpperCase() });
+  return data.group || data;
 }
 
-// DELETE /exchanges/:id/participants/:participantId
-// Organiser only. Backend validates removal permissions.
-export async function removeParticipant(exchangeId, participantId) {
-  await api.delete(
-    `/exchanges/${exchangeId}/participants/${participantId}`
-  );
+export async function removeMember(groupId, memberId) {
+  await api.delete(`/groups/${groupId}/members/${memberId}`);
 }
 
-// POST /exchanges/:id/draw
-// Organiser only.
-// Returns draw status, never the assignment pairs.
-export async function runDraw(exchangeId) {
-  const { data } = await api.post(
-    `/exchanges/${exchangeId}/draw`
-  );
-
+export async function runDraw(groupId) {
+  const { data } = await api.post(`/groups/${groupId}/draw`);
   return data;
 }
 
-// POST /exchanges/:id/reassign
-// Organiser only. Backend handles reassignment constraints.
-export async function reassign(exchangeId, options = {}) {
-  const { data } = await api.post(
-    `/exchanges/${exchangeId}/reassign`,
-    options
-  );
-
+export async function reassign(groupId) {
+  const { data } = await api.post(`/groups/${groupId}/reassign`, {});
   return data;
 }
 
-// POST /exchanges/:id/restrictions
-// Adds a restriction between two participants.
-export async function addRestriction(
-  exchangeId,
-  { participantAId, participantBId }
-) {
-  const { data } = await api.post(
-    `/exchanges/${exchangeId}/restrictions`,
-    {
-      participantAId,
-      participantBId,
-    }
-  );
-
-  return data.restriction || data;
-}
-
-// DELETE /exchanges/:id/restrictions/:restrictionId
-export async function removeRestriction(exchangeId, restrictionId) {
-  await api.delete(
-    `/exchanges/${exchangeId}/restrictions/${restrictionId}`
-  );
-}
-
-// POST /exchanges/:id/reveal
-// Organiser only. Reveals identities according to backend rules.
-export async function revealIdentities(exchangeId) {
-  const { data } = await api.post(
-    `/exchanges/${exchangeId}/reveal`
-  );
-
+export async function revealIdentities(groupId) {
+  const { data } = await api.post(`/groups/${groupId}/reveal`);
   return data;
 }

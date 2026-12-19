@@ -1,66 +1,38 @@
-
-import { Link } from 'react-router-dom';
-
 /**
- * Shared button component.
- *
- * variant: primary | secondary | ghost | danger
- * size: sm | md | lg
- *
- * Use `to` for navigation.
- * Use `loading` for async actions.
+ * variant: yellow (Amazon primary) | orange | outline | santa (Christmas red)
+ *          | cream-outline (Christmas secondary)
  */
 export default function Button({
   children,
-  variant = 'primary',
+  variant = 'yellow',
   size,
-  to,
   loading = false,
-  disabled = false,
   className = '',
+  disabled = false,
   type = 'button',
+  block = false,
   ...rest
 }) {
+  const variantClass = {
+    yellow: 'btn-yellow',
+    orange: 'btn-orange',
+    outline: 'btn-outline',
+    santa: 'btn-santa',
+    'cream-outline': 'btn-cream-outline',
+  }[variant] || 'btn-yellow';
+
+  const isSanta = variant === 'santa' || variant === 'cream-outline';
   const classes = [
-    'btn',
-    `btn-${variant}`,
-    size ? `btn-${size}` : '',
+    isSanta ? '' : 'btn',
+    variantClass,
+    size === 'sm' ? 'btn-sm' : '',
+    block ? 'btn-block' : '',
     className,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  ].filter(Boolean).join(' ');
 
-  // Navigation button
-  if (to) {
-    return (
-      <Link
-        to={to}
-        className={classes}
-        aria-disabled={disabled || loading}
-        onClick={(event) => {
-          if (disabled || loading) {
-            event.preventDefault();
-          }
-        }}
-        {...rest}
-      >
-        {children}
-      </Link>
-    );
-  }
-
-  // Regular action button
   return (
-    <button
-      type={type}
-      className={classes}
-      disabled={disabled || loading}
-      aria-busy={loading}
-      {...rest}
-    >
-      {loading && (
-        <span className="btn-spinner" aria-hidden="true" />
-      )}
+    <button type={type} className={classes} disabled={disabled || loading} {...rest}>
+      {loading ? <span className="spinner" aria-hidden="true" /> : null}
       <span>{children}</span>
     </button>
   );

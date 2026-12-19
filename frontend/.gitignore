@@ -1,5 +1,6 @@
 node_modules
 dist
 .env
-.env.local
 .DS_Store
+# .env.local is committed on purpose: it turns on the mock API so the frontend
+# runs with no backend. Remove the line below if you want it local-only.

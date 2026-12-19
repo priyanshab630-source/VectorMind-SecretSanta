@@ -1,0 +1,276 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Secret Santa API - Cognito, DynamoDB, Lambda (FastAPI + Mangum) and API Gateway
+
+Parameters:
+  StageName:
+    Type: String
+    Default: $default
+    Description: API Gateway stage. $default keeps URLs free of a stage prefix.
+
+  AllowedOrigin:
+    Type: String
+    Default: "*"
+    Description: Frontend origin allowed by CORS (set to your Amplify URL in production).
+
+  SarvamApiKey:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: Sarvam AI key for gift voice notes. Leave empty to disable voice notes.
+
+  TtsModel:
+    Type: String
+    Default: bulbul:v3
+  TtsSpeaker:
+    Type: String
+    Default: priya
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures:
+      - x86_64
+    Timeout: 29
+    MemorySize: 512
+    Environment:
+      Variables:
+        AUTH_MODE: cognito
+        API_PREFIX: ""
+        MIN_MEMBERS: "3"
+        SARVAM_TTS_MODEL: !Ref TtsModel
+        SARVAM_TTS_SPEAKER: !Ref TtsSpeaker
+
+Resources:
+  # ---------------------------------------------------------------- storage
+  SantaTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-santa"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+
+  # ---------------------------------------------------------------- identity
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub "${AWS::StackName}-users"
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireLowercase: true
+          RequireUppercase: false
+          RequireNumbers: false
+          RequireSymbols: false
+      Schema:
+        - Name: email
+          AttributeDataType: String
+          Required: true
+          Mutable: true
+        - Name: name
+          AttributeDataType: String
+          Required: false
+          Mutable: true
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: !Sub "${AWS::StackName}-web"
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+      PreventUserExistenceErrors: ENABLED
+
+  # ---------------------------------------------------------------- compute
+  SantaFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: python3.12
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-api"
+      CodeUri: ../
+      Handler: app.main.handler
+      Description: FastAPI backend for the Amazon Santa frontend
+      Environment:
+        Variables:
+          DYNAMODB_TABLE: !Ref SantaTable
+          COGNITO_USER_POOL_ID: !Ref UserPool
+          COGNITO_CLIENT_ID: !Ref UserPoolClient
+          CORS_ORIGINS: !Ref AllowedOrigin
+          SARVAM_API_KEY: !Ref SarvamApiKey
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SantaTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cognito-idp:SignUp
+                - cognito-idp:InitiateAuth
+                - cognito-idp:AdminConfirmSignUp
+                - cognito-idp:AdminGetUser
+              Resource: !GetAtt UserPool.Arn
+      Events:
+        Health:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SantaApi
+            Path: /health
+            Method: GET
+            Auth:
+              Authorizer: NONE
+        Register:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SantaApi
+            Path: /auth/register
+            Method: POST
+            Auth:
+              Authorizer: NONE
+        Login:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SantaApi
+            Path: /auth/login
+            Method: POST
+            Auth:
+              Authorizer: NONE
+        Me:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SantaApi
+            Path: /auth/me
+            Method: GET
+        Groups:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SantaApi
+            Path: /groups
+            Method: ANY
+        GroupById:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SantaApi
+            Path: /groups/{proxy+}
+            Method: ANY
+        Addresses:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SantaApi
+            Path: /addresses
+            Method: ANY
+        AddressById:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SantaApi
+            Path: /addresses/{proxy+}
+            Method: ANY
+
+        MeOptions:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SantaApi
+            Path: /auth/me
+            Method: OPTIONS
+            Auth:
+              Authorizer: NONE
+        GroupsOptions:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SantaApi
+            Path: /groups
+            Method: OPTIONS
+            Auth:
+              Authorizer: NONE
+        GroupByIdOptions:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SantaApi
+            Path: /groups/{proxy+}
+            Method: OPTIONS
+            Auth:
+              Authorizer: NONE
+        AddressesOptions:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SantaApi
+            Path: /addresses
+            Method: OPTIONS
+            Auth:
+              Authorizer: NONE
+        AddressByIdOptions:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SantaApi
+            Path: /addresses/{proxy+}
+            Method: OPTIONS
+            Auth:
+              Authorizer: NONE
+
+  # ---------------------------------------------------------------- api
+  SantaApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !Ref StageName
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref AllowedOrigin
+        AllowMethods:
+          - GET
+          - POST
+          - PATCH
+          - PUT
+          - DELETE
+          - OPTIONS
+        AllowHeaders:
+          - Authorization
+          - Content-Type
+        MaxAge: 600
+      Auth:
+        DefaultAuthorizer: CognitoAuthorizer
+        Authorizers:
+          CognitoAuthorizer:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+              audience:
+                - !Ref UserPoolClient
+
+Outputs:
+  ApiUrl:
+    Description: Base URL for VITE_API_BASE_URL
+    Value: !Sub "https://${SantaApi}.execute-api.${AWS::Region}.amazonaws.com"
+    Export:
+      Name: !Sub "${AWS::StackName}-ApiUrl"
+
+  UserPoolId:
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Value: !Ref UserPoolClient
+  TableName:
+    Value: !Ref SantaTable
+  FunctionName:
+    Value: !Ref SantaFunction

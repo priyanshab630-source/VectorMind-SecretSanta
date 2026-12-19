@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import Button from '../common/Button.jsx';
 import Loader from '../common/Loader.jsx';
-
 import {
   GIFT_STATUSES,
   GIFT_STATUS_LABELS,
   getMyAssignment,
   updateGiftStatus,
-} from '../../services/assignmentService.js';
+} from '../../services/assignmentService';
 
-function revealKey(exchangeId) {
-  return `ss_sorted.revealed.${exchangeId}`;
-}
+const revealKey = (groupId) => `amazon_santa.revealed.${groupId}`;
 
-export default function AssignmentReveal({ exchangeId, exchangeName }) {
+/**
+ * Private reveal. Recipient data comes from /groups/:id/assignment/me only -
+ * no other participant's pair is ever requested.
+ */
+export default function AssignmentReveal({ groupId, groupName }) {
   const [assignment, setAssignment] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -21,21 +22,13 @@ export default function AssignmentReveal({ exchangeId, exchangeName }) {
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
-
-  const [draft, setDraft] = useState({
-    giftStatus: 'NOT_STARTED',
-    trackingNumber: '',
-    giftNote: '',
-  });
+  const [draft, setDraft] = useState({ giftStatus: 'NOT_STARTED', trackingNumber: '', giftNote: '' });
 
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError('');
-    setAssignment(null);
-
     try {
-      const data = await getMyAssignment(exchangeId);
-
+      const data = await getMyAssignment(groupId);
       setAssignment(data);
       setDraft({
         giftStatus: data.giftStatus || 'NOT_STARTED',
@@ -43,96 +36,59 @@ export default function AssignmentReveal({ exchangeId, exchangeName }) {
         giftNote: data.giftNote || '',
       });
     } catch (error) {
-      setLoadError(error.message || 'Unable to load your assignment.');
+      setLoadError(error.message);
     } finally {
       setLoading(false);
     }
-  }, [exchangeId]);
+  }, [groupId]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
     try {
-      setRevealed(
-        window.sessionStorage.getItem(revealKey(exchangeId)) === '1'
-      );
+      setRevealed(window.sessionStorage.getItem(revealKey(groupId)) === '1');
     } catch {
       setRevealed(false);
     }
-  }, [exchangeId]);
+  }, [groupId]);
 
-  function handleReveal() {
+  function reveal() {
     setRevealed(true);
-
-    try {
-      window.sessionStorage.setItem(revealKey(exchangeId), '1');
-    } catch {
-      // Reveal remains available for this component session.
-    }
+    try { window.sessionStorage.setItem(revealKey(groupId), '1'); } catch { /* session only */ }
   }
 
-  function hideAgain() {
-    setRevealed(false);
-
-    try {
-      window.sessionStorage.removeItem(revealKey(exchangeId));
-    } catch {
-      // Ignore storage errors.
-    }
-  }
-
-  async function saveGiftStatus(event) {
+  async function saveStatus(event) {
     event.preventDefault();
-
     setSaving(true);
     setActionError('');
     setNotice('');
-
     try {
-      const updated = await updateGiftStatus(exchangeId, draft);
-
-      setAssignment((current) => ({
-        ...current,
-        ...updated,
-      }));
-
-      setNotice('Gift status updated successfully.');
+      const updated = await updateGiftStatus(groupId, draft);
+      setAssignment((current) => ({ ...current, ...updated }));
+      setNotice('Gift status updated.');
     } catch (error) {
-      setActionError(error.message || 'Unable to update gift status.');
+      setActionError(error.message);
     } finally {
       setSaving(false);
     }
   }
 
-  if (loading) {
-    return <Loader label="Fetching your private assignment..." />;
-  }
+  if (loading) return <Loader dark full label="Opening your private card…" />;
 
   if (loadError) {
     return (
-      <div className="alert alert-info">
-        {loadError}
-
-        <div className="row" style={{ marginTop: 10 }}>
-          <Button variant="ghost" size="sm" onClick={load}>
-            Try again
-          </Button>
-        </div>
+      <div className="x-card">
+        <p className="x-hint">{loadError}</p>
+        <Button variant="cream-outline" onClick={load}>Try again</Button>
       </div>
     );
   }
 
   if (!assignment || !assignment.recipient) {
     return (
-      <div className="empty-state">
+      <div className="empty dark">
         <h3>No assignment yet</h3>
-        <p>
-          The organiser has not completed the draw for{' '}
-          {exchangeName || 'this exchange'} yet.
-          Your recipient will appear here once the draw is complete.
-        </p>
+        <p>The organiser has not run the draw for {groupName || 'this group'} yet.</p>
       </div>
     );
   }
@@ -143,221 +99,139 @@ export default function AssignmentReveal({ exchangeId, exchangeName }) {
 
   if (!revealed) {
     return (
-      <div className="reveal-locked">
-        <h2>Your assignment is ready 🔒</h2>
-
-        <p>
-          Your recipient is visible only to you.
-          Open your assignment when you are somewhere private.
-        </p>
-
-        <Button onClick={handleReveal}>
-          Reveal my recipient
-        </Button>
+      <div className="candy">
+        <div className="candy-inner">
+          <h2>Your Secret Santa card is ready</h2>
+          <div className="eyebrow">Visible only to you</div>
+          <div className="rule">✦</div>
+          <p style={{ fontSize: '0.86rem', color: '#6b4b33', marginBottom: 14 }}>
+            Open it somewhere private. Nobody else — not even the organiser — can see who you are
+            gifting.
+          </p>
+          <Button variant="santa" onClick={reveal}>Reveal my recipient</Button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="stack">
-      <section className="reveal-open">
-        <div className="reveal-recipient">
-          <span className="avatar" aria-hidden="true">
-            {recipient.name
-              .split(' ')
-              .filter(Boolean)
-              .slice(0, 2)
-              .map((part) => part[0])
-              .join('')}
-          </span>
-
-          <div>
-            <h2>{recipient.name}</h2>
-            <p>You are their Secret Santa. Keep it secret!</p>
+    <div style={{ display: 'grid', gap: 14 }}>
+      <div className="candy">
+        <div className="candy-inner left">
+          <div className="stamp-row" style={{ marginBottom: 10 }}>
+            <span className="x-avatar" style={{ width: 46, height: 46, flexBasis: 46, fontSize: '1.05rem' }}>
+              {recipient.name.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]).join('')}
+            </span>
+            <span className="stamp-text">
+              <strong style={{ fontSize: '1.25rem' }}>{recipient.name}</strong>
+              <span>You are their Secret Santa</span>
+            </span>
           </div>
 
-          <span className="spacer" />
+          <div className="rule">◆ ◆ ◆</div>
 
-          <Button variant="ghost" size="sm" onClick={hideAgain}>
-            Hide
-          </Button>
+          <h3 style={{ fontFamily: 'var(--serif)', fontSize: '1.05rem', marginBottom: 8 }}>
+            Their wishlist
+          </h3>
+
+          {wishlist.items && wishlist.items.length ? (
+            <div style={{ display: 'grid', gap: 8 }}>
+              {wishlist.items.map((item, index) => (
+                <div
+                  key={item.id || index}
+                  style={{ border: '1px solid #e0cfb2', borderRadius: 8, padding: 10, background: '#fffdf7' }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                    <strong style={{ fontSize: '0.92rem' }}>{item.title}</strong>
+                    {item.priority ? (
+                      <span style={{ fontSize: '0.66rem', color: '#8a6b4d' }}>{item.priority}</span>
+                    ) : null}
+                  </div>
+                  {item.notes ? (
+                    <div style={{ fontSize: '0.82rem', color: '#7b5c40' }}>{item.notes}</div>
+                  ) : null}
+                  {item.url ? (
+                    <a href={item.url} target="_blank" rel="noreferrer noopener" style={{ fontSize: '0.8rem' }}>
+                      Open link ↗
+                    </a>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p style={{ fontSize: '0.86rem', color: '#7b5c40' }}>They have not added gift ideas yet.</p>
+          )}
+
+          {wishlist.sizes || wishlist.avoid || wishlist.notes ? (
+            <div style={{ display: 'grid', gap: 6, marginTop: 12, fontSize: '0.84rem', color: '#5d4330' }}>
+              {wishlist.sizes ? <div><b>Sizes:</b> {wishlist.sizes}</div> : null}
+              {wishlist.avoid ? <div><b>Avoid:</b> {wishlist.avoid}</div> : null}
+              {wishlist.notes ? <div><b>Note:</b> {wishlist.notes}</div> : null}
+            </div>
+          ) : null}
+
+          {address && (address.line || address.city) ? (
+            <div style={{ marginTop: 12 }}>
+              <h3 style={{ fontFamily: 'var(--serif)', fontSize: '1rem', marginBottom: 4 }}>
+                Delivery address
+              </h3>
+              <p style={{ fontSize: '0.84rem', color: '#5d4330', margin: 0 }}>
+                {[address.line, address.city, address.pincode].filter(Boolean).join(', ')}
+                {address.phone ? ` · ${address.phone}` : ''}
+              </p>
+              <p style={{ fontSize: '0.74rem', color: '#8a6b4d', margin: '4px 0 0' }}>
+                Private to you as the assigned giver.
+              </p>
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      <form className="x-card" onSubmit={saveStatus}>
+        <h3 style={{ fontFamily: 'var(--serif)', fontSize: '1.02rem', marginBottom: 10 }}>
+          Gift tracking
+        </h3>
+
+        {actionError ? <div className="alert dark-error">{actionError}</div> : null}
+        {notice ? <div className="alert dark-success">{notice}</div> : null}
+
+        <div className="x-field" style={{ marginBottom: 10 }}>
+          <label htmlFor="gift-status">Status</label>
+          <select
+            id="gift-status"
+            value={draft.giftStatus}
+            onChange={(event) => setDraft({ ...draft, giftStatus: event.target.value })}
+          >
+            {GIFT_STATUSES.map((status) => (
+              <option key={status} value={status}>{GIFT_STATUS_LABELS[status]}</option>
+            ))}
+          </select>
         </div>
 
-        {assignment.organiserName && (
-          <p className="small muted">
-            Organiser: {assignment.organiserName}
-          </p>
-        )}
+        <div className="x-field" style={{ marginBottom: 10 }}>
+          <label htmlFor="tracking">Tracking number <span className="opt">(optional)</span></label>
+          <input
+            id="tracking"
+            value={draft.trackingNumber}
+            onChange={(event) => setDraft({ ...draft, trackingNumber: event.target.value })}
+            placeholder="Courier AWB"
+          />
+        </div>
 
-        <h3 className="section-title">Their wishlist</h3>
+        <div className="x-field" style={{ marginBottom: 14 }}>
+          <label htmlFor="gift-note">Private note to the organiser</label>
+          <input
+            id="gift-note"
+            value={draft.giftNote}
+            onChange={(event) => setDraft({ ...draft, giftNote: event.target.value })}
+            placeholder="Bringing it to the party on the 24th"
+          />
+        </div>
 
-        {wishlist.items?.length > 0 ? (
-          <div className="wishlist-readonly">
-            {wishlist.items.map((item, index) => (
-              <div className="wish" key={item.id || index}>
-                <div className="row-between">
-                  <span className="wish-title">{item.title}</span>
-
-                  {item.priority && (
-                    <span className="badge">{item.priority}</span>
-                  )}
-                </div>
-
-                {item.notes && (
-                  <p className="wish-note">{item.notes}</p>
-                )}
-
-                {item.url && (
-                  <a
-                    href={item.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="small"
-                  >
-                    Open link ↗
-                  </a>
-                )}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="muted">
-            They have not added gift ideas yet.
-          </p>
-        )}
-
-        {(wishlist.interests || wishlist.sizes || wishlist.notes) && (
-          <dl className="detail-meta">
-            {wishlist.interests && (
-              <div>
-                <dt>Interests</dt>
-                <dd>{wishlist.interests}</dd>
-              </div>
-            )}
-
-            {wishlist.sizes && (
-              <div>
-                <dt>Sizes</dt>
-                <dd>{wishlist.sizes}</dd>
-              </div>
-            )}
-
-            {wishlist.notes && (
-              <div>
-                <dt>Notes</dt>
-                <dd>{wishlist.notes}</dd>
-              </div>
-            )}
-          </dl>
-        )}
-
-        {address && (address.line1 || address.city) && (
-          <div style={{ marginTop: 18 }}>
-            <h3 className="section-title">Delivery address</h3>
-
-            <p className="small">
-              {[
-                address.line1,
-                address.line2,
-                address.city,
-                address.state,
-                address.pincode,
-              ]
-                .filter(Boolean)
-                .join(', ')}
-
-              {address.phone ? ` · ${address.phone}` : ''}
-            </p>
-
-            <p className="small muted">
-              This address is private. Use it only for delivering
-              the gift.
-            </p>
-          </div>
-        )}
-      </section>
-
-      <section className="card">
-        <h3 className="section-title">Gift tracking</h3>
-
-        {actionError && (
-          <div className="alert alert-error">{actionError}</div>
-        )}
-
-        {notice && (
-          <div className="alert alert-success">{notice}</div>
-        )}
-
-        <form className="form" onSubmit={saveGiftStatus}>
-          <div className="form-row">
-            <div className="field">
-              <label htmlFor="gift-status">Status</label>
-
-              <select
-                id="gift-status"
-                value={draft.giftStatus}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    giftStatus: e.target.value,
-                  })
-                }
-                disabled={saving}
-              >
-                {GIFT_STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {GIFT_STATUS_LABELS[status]}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="field">
-              <label htmlFor="tracking">
-                Tracking number (optional)
-              </label>
-
-              <input
-                id="tracking"
-                value={draft.trackingNumber}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    trackingNumber: e.target.value,
-                  })
-                }
-                placeholder="Courier AWB"
-                disabled={saving}
-              />
-            </div>
-          </div>
-
-          <div className="field">
-            <label htmlFor="gift-note">
-              Private note to the organiser
-            </label>
-
-            <input
-              id="gift-note"
-              value={draft.giftNote}
-              onChange={(e) =>
-                setDraft({
-                  ...draft,
-                  giftNote: e.target.value,
-                })
-              }
-              placeholder="Bringing it to the party on the 24th"
-              disabled={saving}
-            />
-          </div>
-
-          <div className="form-actions">
-            <Button type="submit" loading={saving}>
-              Update status
-            </Button>
-          </div>
-        </form>
-      </section>
+        <Button type="submit" variant="cream-outline" loading={saving}>
+          Update status
+        </Button>
+      </form>
     </div>
   );
 }

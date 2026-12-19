@@ -1,12 +1,14 @@
+import api from './api';
 
-import api from './api.js';
-
-export const GIFT_STATUSES = [
-  'NOT_STARTED',
-  'PURCHASED',
-  'DISPATCHED',
-  'DELIVERED',
-];
+/**
+ * GET   /groups/:id/assignment/me          -> { assignment }
+ * PATCH /groups/:id/assignment/me/gift     -> { assignment }
+ * POST  /groups/:id/assignment/me/received -> { assignment }
+ *
+ * Deliberately no "list all assignments" call: the pair list never reaches the
+ * React client, and the organiser only sees exchange status.
+ */
+export const GIFT_STATUSES = ['NOT_STARTED', 'PURCHASED', 'DISPATCHED', 'DELIVERED'];
 
 export const GIFT_STATUS_LABELS = {
   NOT_STARTED: 'Not started',
@@ -15,57 +17,17 @@ export const GIFT_STATUS_LABELS = {
   DELIVERED: 'Delivered',
 };
 
-/**
- * Fetch the logged-in user's Secret Santa assignment.
- *
- * GET /exchanges/:exchangeId/assignment/me
- *
- * The backend must return only the current user's assignment.
- */
-export async function getMyAssignment(exchangeId) {
-  const { data } = await api.get(
-    `/exchanges/${exchangeId}/assignment/me`
-  );
-
+export async function getMyAssignment(groupId) {
+  const { data } = await api.get(`/groups/${groupId}/assignment/me`);
   return data.assignment || data;
 }
 
-/**
- * Update the logged-in user's gift progress.
- *
- * PATCH /exchanges/:exchangeId/assignment/me/gift
- */
-export async function updateGiftStatus(
-  exchangeId,
-  { giftStatus, trackingNumber, giftNote } = {}
-) {
-  if (!GIFT_STATUSES.includes(giftStatus)) {
-    throw new Error('Please select a valid gift status.');
-  }
-
-  const payload = {
-    giftStatus,
-    trackingNumber: trackingNumber?.trim() || '',
-    giftNote: giftNote?.trim() || '',
-  };
-
-  const { data } = await api.patch(
-    `/exchanges/${exchangeId}/assignment/me/gift`,
-    payload
-  );
-
+export async function updateGiftStatus(groupId, payload) {
+  const { data } = await api.patch(`/groups/${groupId}/assignment/me/gift`, payload);
   return data.assignment || data;
 }
 
-/**
- * The recipient confirms that their gift has arrived.
- *
- * POST /exchanges/:exchangeId/assignment/me/received
- */
-export async function confirmGiftReceived(exchangeId) {
-  const { data } = await api.post(
-    `/exchanges/${exchangeId}/assignment/me/received`
-  );
-
+export async function confirmReceived(groupId) {
+  const { data } = await api.post(`/groups/${groupId}/assignment/me/received`);
   return data.assignment || data;
 }

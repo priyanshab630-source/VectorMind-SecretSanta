@@ -1,75 +1,75 @@
-
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-
-import DashboardLayout from '../components/layout/DashboardLayout.jsx';
-import Loader from '../components/common/Loader.jsx';
+import { useParams } from 'react-router-dom';
+import GroupShell from '../components/group/GroupShell.jsx';
+import Button from '../components/common/Button.jsx';
 import AssignmentReveal from '../components/group/AssignmentReveal.jsx';
-
-import { getExchange } from '../services/groupService.js';
+import { confirmReceived } from '../services/assignmentService.js';
+import { getGroup } from '../services/groupService.js';
 
 export default function MyAssignment() {
   const { groupId } = useParams();
-
-  const [exchangeName, setExchangeName] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [groupName, setGroupName] = useState('');
+  const [received, setReceived] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
-  const loadExchange = useCallback(async () => {
-    setLoading(true);
-    setError('');
-
+  const loadGroup = useCallback(async () => {
     try {
-      const exchange = await getExchange(groupId);
-      setExchangeName(exchange.name || '');
+      const group = await getGroup(groupId);
+      setGroupName(group.name);
     } catch (err) {
-      setError(
-        err?.message || 'Unable to load exchange details.'
-      );
-    } finally {
-      setLoading(false);
+      console.warn('Group name unavailable:', err.message);
     }
   }, [groupId]);
 
-  useEffect(() => {
-    loadExchange();
-  }, [loadExchange]);
+  useEffect(() => { loadGroup(); }, [loadGroup]);
+
+  async function handleReceived() {
+    if (!window.confirm('Confirm that your gift has arrived?')) return;
+    setConfirming(true);
+    setError('');
+    setNotice('');
+    try {
+      await confirmReceived(groupId);
+      setReceived(true);
+      setNotice('Receipt confirmed. Merry Christmas!');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setConfirming(false);
+    }
+  }
 
   return (
-    <DashboardLayout
-      title="My assignment"
-      subtitle={
-        exchangeName
-          ? `Your Secret Santa assignment for ${exchangeName}.`
-          : 'Your private Secret Santa assignment.'
-      }
-      actions={
-        <Link
-          className="btn btn-ghost"
-          to={`/groups/${groupId}`}
-        >
-          Back to exchange
-        </Link>
-      }
-    >
-      <div className="stack">
-        {loading ? (
-          <Loader label="Loading exchange details..." />
-        ) : (
-          <>
-            {error && (
-              <div className="alert alert-error" role="alert">
-                {error}
-              </div>
-            )}
+    <GroupShell brand="Santa" backTo={`/groups/${groupId}`}>
+      <h1 className="x-title">My assignment</h1>
+      <p className="x-sub">
+        {groupName ? `${groupName} — ` : ''}your recipient is visible to you only.
+      </p>
 
-            <AssignmentReveal
-              exchangeId={groupId}
-              exchangeName={exchangeName}
-            />
-          </>
-        )}
+      <AssignmentReveal groupId={groupId} groupName={groupName} />
+
+      <div className="x-card" style={{ marginTop: 14 }}>
+        <h3 style={{ fontFamily: 'var(--serif)', fontSize: '1rem', marginBottom: 6 }}>
+          Received your gift?
+        </h3>
+        <p className="x-hint" style={{ marginBottom: 12 }}>
+          Confirm once your own gift arrives so the organiser can close the exchange.
+        </p>
+
+        {error ? <div className="alert dark-error">{error}</div> : null}
+        {notice ? <div className="alert dark-success">{notice}</div> : null}
+
+        <Button
+          variant={received ? 'cream-outline' : 'santa'}
+          onClick={handleReceived}
+          loading={confirming}
+          disabled={received}
+        >
+          {received ? 'Receipt confirmed' : 'I received my gift'}
+        </Button>
       </div>
-    </DashboardLayout>
+    </GroupShell>
   );
 }
