@@ -91,6 +91,24 @@ export function SoundIcon(props) {
   );
 }
 
+export function SoundOffIcon(props) {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" {...base} {...props}>
+      <path d="M4 9h3l4-3.5v13L7 15H4z" />
+      <path d="M16 9.5l5 5M21 9.5l-5 5" />
+    </svg>
+  );
+}
+
+export function MicSmallIcon(props) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" {...base} {...props}>
+      <rect x="9" y="3" width="6" height="10" rx="3" />
+      <path d="M6 11a6 6 0 0 0 12 0M12 17v4" />
+    </svg>
+  );
+}
+
 export function HelpIcon(props) {
   return (
     <svg viewBox="0 0 24 24" width="20" height="20" {...base} {...props}>

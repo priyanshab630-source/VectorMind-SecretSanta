@@ -4,7 +4,8 @@ import mockApiPlugin from './mock/viteMockPlugin.mjs';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const useMock = env.VITE_USE_MOCK === 'true';
+  // The shell variable wins so `VITE_USE_MOCK=false npm run dev` can override .env.local.
+  const useMock = (process.env.VITE_USE_MOCK ?? env.VITE_USE_MOCK) === 'true';
 
   return {
     plugins: [react(), useMock ? mockApiPlugin() : null].filter(Boolean),

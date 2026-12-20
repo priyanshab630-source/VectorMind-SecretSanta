@@ -1,5 +1,7 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BackIcon, HelpIcon, SoundIcon } from '../common/Icons.jsx';
+import { BackIcon, HelpIcon, SoundIcon, SoundOffIcon } from '../common/Icons.jsx';
+import { isSoundSupported, playChristmasChime } from '../../lib/christmasSound.js';
 
 const BAUBLES = [
   { left: '18%', top: 46, color: 'radial-gradient(circle at 35% 30%, #f6e6bf, #c0392b)' },
@@ -13,6 +15,36 @@ const BAUBLES = [
  */
 export default function GroupShell({ children, brand = 'Santa', onBack, backTo }) {
   const navigate = useNavigate();
+  const [soundOn, setSoundOn] = useState(false);
+  const stopRef = useRef(null);
+  const supported = isSoundSupported();
+
+  const stopSound = useCallback(() => {
+    if (stopRef.current) {
+      stopRef.current();
+      stopRef.current = null;
+    }
+  }, []);
+
+  // Stop the chime when leaving the screen.
+  useEffect(() => () => stopSound(), [stopSound]);
+
+  function toggleSound() {
+    if (soundOn) {
+      stopSound();
+      setSoundOn(false);
+      return;
+    }
+    const stop = playChristmasChime();
+    if (!stop) return;
+    stopRef.current = stop;
+    setSoundOn(true);
+    // The melody is ~2.5s; flip the icon back when it finishes.
+    window.setTimeout(() => {
+      stopRef.current = null;
+      setSoundOn(false);
+    }, 3200);
+  }
 
   function handleBack() {
     if (onBack) {
@@ -49,8 +81,16 @@ export default function GroupShell({ children, brand = 'Santa', onBack, backTo }
           amazon <b>{brand}</b>
         </span>
 
-        <button type="button" className="x-round ghost" aria-label="Sound">
-          <SoundIcon />
+        <button
+          type="button"
+          className="x-round ghost"
+          aria-label={soundOn ? 'Stop the Christmas chime' : 'Play a Christmas chime'}
+          aria-pressed={soundOn}
+          title={supported ? 'Play a Christmas chime' : 'Audio is not available in this browser'}
+          onClick={toggleSound}
+          disabled={!supported}
+        >
+          {soundOn ? <SoundIcon /> : <SoundOffIcon />}
         </button>
         <button type="button" className="x-round ghost" aria-label="Help">
           <HelpIcon />

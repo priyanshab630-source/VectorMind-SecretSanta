@@ -7,6 +7,13 @@ import {
   getMyAssignment,
   updateGiftStatus,
 } from '../../services/assignmentService';
+import {
+  VOICE_LANGUAGES,
+  createVoiceNote,
+  getVoiceNote,
+  voiceNoteSrc,
+} from '../../services/voiceService';
+import { MicSmallIcon } from '../common/Icons.jsx';
 
 const revealKey = (groupId) => `amazon_santa.revealed.${groupId}`;
 
@@ -23,6 +30,12 @@ export default function AssignmentReveal({ groupId, groupName }) {
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
   const [draft, setDraft] = useState({ giftStatus: 'NOT_STARTED', trackingNumber: '', giftNote: '' });
+  const [voiceNote, setVoiceNote] = useState(null);
+  const [voiceText, setVoiceText] = useState('');
+  const [voiceLanguage, setVoiceLanguage] = useState('en-IN');
+  const [voiceBusy, setVoiceBusy] = useState(false);
+  const [voiceError, setVoiceError] = useState('');
+  const [voiceNotice, setVoiceNotice] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -70,6 +83,38 @@ export default function AssignmentReveal({ groupId, groupName }) {
       setActionError(error.message);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function loadVoiceNote() {
+    setVoiceBusy(true);
+    setVoiceError('');
+    try {
+      setVoiceNote(await getVoiceNote(groupId));
+    } catch (error) {
+      setVoiceError(error.message);
+    } finally {
+      setVoiceBusy(false);
+    }
+  }
+
+  async function saveVoiceNote(event) {
+    event.preventDefault();
+    setVoiceBusy(true);
+    setVoiceError('');
+    setVoiceNotice('');
+    try {
+      const note = await createVoiceNote(groupId, {
+        text: voiceText.trim(),
+        language: voiceLanguage,
+      });
+      setVoiceNote(note);
+      setVoiceNotice('Voice note added. Your recipient can play it.');
+      setVoiceText('');
+    } catch (error) {
+      setVoiceError(error.message);
+    } finally {
+      setVoiceBusy(false);
     }
   }
 
@@ -232,6 +277,86 @@ export default function AssignmentReveal({ groupId, groupName }) {
           Update status
         </Button>
       </form>
+
+      {draft.giftStatus === 'DELIVERED' ? (
+        <section className="x-card voice-card">
+          <h3 style={{ fontFamily: 'var(--serif)', fontSize: '1.02rem', marginBottom: 4 }}>
+            Voice note for {recipient.name.split(' ')[0]}
+          </h3>
+          <p className="x-hint" style={{ marginBottom: 12 }}>
+            Say it out loud — Sarvam turns your words into a voice note your recipient can play.
+          </p>
+
+          {voiceError ? <div className="alert dark-error">{voiceError}</div> : null}
+          {voiceNotice ? <div className="alert dark-success">{voiceNotice}</div> : null}
+
+          {voiceNote ? (
+            <div style={{ display: 'grid', gap: 10 }}>
+              <audio controls preload="none" src={voiceNoteSrc(voiceNote)} style={{ width: '100%' }} />
+              <p className="x-hint" style={{ margin: 0 }}>
+                “{voiceNote.text}” · {voiceNote.language}
+                {voiceNote.fromGiver ? ' · from your Secret Santa' : ''}
+              </p>
+              <button
+                type="button"
+                className="x-btn-small"
+                onClick={() => setVoiceNote(null)}
+              >
+                Record another
+              </button>
+            </div>
+          ) : (
+            <form className="x-form" onSubmit={saveVoiceNote}>
+              <div className="x-field">
+                <label htmlFor="voice-text">What should it say?</label>
+                <textarea
+                  id="voice-text"
+                  value={voiceText}
+                  maxLength={600}
+                  onChange={(event) => setVoiceText(event.target.value)}
+                  placeholder="Merry Christmas! I hope this little gift makes you smile."
+                  required
+                />
+                <div className="x-counter">{voiceText.length}/600</div>
+              </div>
+
+              <div className="x-field">
+                <label htmlFor="voice-language">Language</label>
+                <select
+                  id="voice-language"
+                  value={voiceLanguage}
+                  onChange={(event) => setVoiceLanguage(event.target.value)}
+                >
+                  {VOICE_LANGUAGES.map((option) => (
+                    <option key={option.code} value={option.code}>{option.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="row" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <Button type="submit" variant="santa" loading={voiceBusy} disabled={!voiceText.trim()}>
+                  <MicSmallIcon /> Add voice note
+                </Button>
+
+                {assignment.hasVoiceNote ? (
+                  <Button
+                    type="button"
+                    variant="cream-outline"
+                    loading={voiceBusy}
+                    onClick={loadVoiceNote}
+                  >
+                    Play my saved note
+                  </Button>
+                ) : null}
+              </div>
+            </form>
+          )}
+        </section>
+      ) : (
+        <div className="x-note">
+          Mark the gift as <b>Delivered</b> to record a voice note for your recipient.
+        </div>
+      )}
     </div>
   );
 }
