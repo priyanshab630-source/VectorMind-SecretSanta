@@ -139,3 +139,8 @@ request is checked against the caller's membership.
 ## License
 
 Released for educational and demonstration purposes.
+
+---
+
+**[Amazon Santa — live app](https://vectormind-secretsanta.amplify.app/)**
+
