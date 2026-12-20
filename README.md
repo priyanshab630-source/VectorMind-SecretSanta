@@ -136,6 +136,17 @@ request is checked against the caller's membership.
 
 ---
 
+## Future Enhancements
+
+- Real-time notifications for gift status updates.
+- Email invitations and exchange reminders.
+- Enhanced gift recommendation system.
+- Multi-currency budget support.
+- More language options for voice notes.
+- Deployment monitoring and analytics.
+
+---
+
 ## License
 
 Released for educational and demonstration purposes.
